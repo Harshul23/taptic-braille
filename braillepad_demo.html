@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BraillePad — macOS Trackpad Gesture Preview</title>
+  <style>
+    :root {
+      --bg: #161618;
+      --card-left: #232325;
+      --card-right-top: #2c4e9e;
+      --card-right-bot: #1d346b;
+      --blue-fill: rgba(56, 132, 244, 0.34);
+      --blue-stroke: #409cff;
+      --cyan: #38d9f5;
+      --yellow: #ffd60a;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: #f5f5f7;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: 24px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Main macOS System Settings Split Stage */
+    .stage {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      width: 860px;
+      max-width: 100%;
+    }
+
+    .panel {
+      height: 290px;
+      border-radius: 16px;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Left Panel: Trackpad Outline & Blue Fingertip Circles */
+    .panel-left {
+      background: radial-gradient(circle at 50% 35%, #2a2a2d 0%, var(--card-left) 75%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .trackpad-svg {
+      width: 248px;
+      height: 174px;
+      overflow: visible;
+    }
+
+    .trackpad-outline {
+      fill: rgba(255, 255, 255, 0.015);
+      stroke: #f5f5f7;
+      stroke-width: 4.2;
+      transition: transform 0.04s linear;
+    }
+
+    .grid-ref-dot {
+      fill: rgba(255, 255, 255, 0.09);
+      transition: fill 0.12s ease, opacity 0.12s ease;
+    }
+
+    .grid-ref-dot.raised {
+      fill: rgba(64, 156, 255, 0.24);
+    }
+
+    .finger-circle {
+      fill: var(--blue-fill);
+      stroke: var(--blue-stroke);
+      stroke-width: 2.6;
+      filter: drop-shadow(0 0 8px rgba(64, 156, 255, 0.35));
+    }
+
+    .ripple-ring {
+      fill: none;
+      stroke: var(--blue-stroke);
+      stroke-width: 2;
+      pointer-events: none;
+    }
+
+    .gesture-caption {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      color: rgba(255, 255, 255, 0.55);
+      background: rgba(0, 0, 0, 0.28);
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    /* Right Panel: macOS Blue Desktop + Floating BraillePad Window */
+    .panel-right {
+      background: linear-gradient(145deg, var(--card-right-top) 0%, var(--card-right-bot) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .mac-window {
+      width: 100%;
+      height: 100%;
+      background: rgba(20, 24, 38, 0.88);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.4);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .win-titlebar {
+      height: 28px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .traffic-lights {
+      display: flex;
+      gap: 6px;
+    }
+
+    .tl { width: 9px; height: 9px; border-radius: 50%; }
+    .tl.r { background: #ff5f57; }
+    .tl.y { background: #febc2e; }
+    .tl.g { background: #28c840; }
+
+    .win-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.72);
+      letter-spacing: 0.02em;
+    }
+
+    .haptic-pill {
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(255, 255, 255, 0.65);
+      transition: background 0.1s ease, color 0.1s ease;
+    }
+
+    .haptic-pill.buzz {
+      background: rgba(56, 217, 245, 0.22);
+      color: var(--cyan);
+    }
+
+    .haptic-pill.tick {
+      background: rgba(255, 214, 10, 0.18);
+      color: var(--yellow);
+    }
+
+    .haptic-pill.swipe {
+      background: rgba(64, 156, 255, 0.25);
+      color: #82c0ff;
+    }
+
+    .win-body {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cells-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .cell-divider {
+      stroke: rgba(255, 255, 255, 0.12);
+      stroke-width: 1.2;
+      transition: stroke 0.12s ease;
+    }
+
+    .cell-divider.flash {
+      stroke: rgba(255, 214, 10, 0.85);
+      stroke-width: 2;
+    }
+
+    .braille-dot {
+      transition: r 0.08s ease, fill 0.08s ease, stroke 0.08s ease;
+    }
+
+    .braille-dot.empty {
+      fill: transparent;
+      stroke: rgba(255, 255, 255, 0.24);
+      stroke-width: 1.6;
+    }
+
+    .braille-dot.raised {
+      fill: var(--cyan);
+      stroke: rgba(56, 217, 245, 0.5);
+      stroke-width: 1;
+    }
+
+    .braille-dot.active-buzz {
+      fill: #ffffff;
+      filter: drop-shadow(0 0 8px var(--cyan));
+    }
+
+    .braille-dot.active-tick {
+      stroke: var(--yellow);
+      stroke-width: 2.2;
+    }
+
+    .cell-letter {
+      fill: var(--cyan);
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 14px;
+      font-weight: 700;
+      text-anchor: middle;
+    }
+
+    .cursor-dot {
+      fill: var(--yellow);
+      filter: drop-shadow(0 0 6px rgba(255, 214, 10, 0.7));
+    }
+
+    /* Subtle Controls Bar (Hide with 'C' before screen recording) */
+    .controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.6);
+      transition: opacity 0.2s ease;
+    }
+
+    .controls.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    button {
+      background: #2c2c2e;
+      color: #f5f5f7;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    button:hover { background: #3a3a3c; }
+  </style>
+</head>
+<body>
+
+  <div class="stage" id="stage">
+    <!-- LEFT: macOS Trackpad Gesture Animation -->
+    <div class="panel panel-left">
+      <svg class="trackpad-svg" viewBox="0 0 248 174" id="trackpadSvg">
+        <!-- Trackpad Outer Border -->
+        <rect class="trackpad-outline" id="tpRect" x="6" y="6" width="236" height="162" rx="22" ry="22" />
+
+        <!-- Subtle Spatial Reference Grid (3 cells x 6 dots) -->
+        <g id="tpRefGrid"></g>
+
+        <!-- Dynamic Haptic Ripples -->
+        <g id="tpRipples"></g>
+
+        <!-- Primary Fingertip Circle -->
+        <circle class="finger-circle" id="finger1" cx="124" cy="87" r="14" opacity="0" />
+        <!-- Secondary Fingertip Circle (for 2-finger swipe) -->
+        <circle class="finger-circle" id="finger2" cx="158" cy="87" r="14" opacity="0" />
+      </svg>
+
+      <div class="gesture-caption" id="gestureCaption">1-finger scan · Taptic Braille</div>
+    </div>
+
+    <!-- RIGHT: Synced BraillePad Window Preview -->
+    <div class="panel panel-right">
+      <div class="mac-window">
+        <div class="win-titlebar">
+          <div class="traffic-lights">
+            <span class="tl r"></span>
+            <span class="tl y"></span>
+            <span class="tl g"></span>
+          </div>
+          <div class="win-title">BraillePad · 3-Cell Strip</div>
+          <div class="haptic-pill" id="hapticPill">IDLE</div>
+        </div>
+
+        <div class="win-body">
+          <svg class="cells-svg" viewBox="0 0 360 212" id="cellsSvg">
+            <line class="cell-divider" id="div1" x1="120" y1="22" x2="120" y2="164" />
+            <line class="cell-divider" id="div2" x1="240" y1="22" x2="240" y2="164" />
+            <g id="screenCells"></g>
+            <g id="screenRipples"></g>
+            <circle class="cursor-dot" id="screenCursor" cx="0" cy="0" r="5" opacity="0" />
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls" id="controls">
+    <button id="btnPause">Pause</button>
+    <button id="btnGrid">Toggle Ref Dots</button>
+    <button id="btnHide">Hide Controls (Press C)</button>
+    <span>Record with Shift + Cmd + 5</span>
+  </div>
+
+  <script>
+    // Pages to animate: Page 0 = "HEL", Page 1 = "LO␣"
+    const PAGES = [
+      [
+        { label: "H", dots: [1, 2, 5] },
+        { label: "E", dots: [1, 5] },
+        { label: "L", dots: [1, 2, 3] }
+      ],
+      [
+        { label: "L", dots: [1, 2, 3] },
+        { label: "O", dots: [1, 3, 5] },
+        { label: "␣", dots: [] }
+      ]
+    ];
+
+    // Normalized (0..1) coordinates for 3 cells side-by-side
+    function getCellDotsNorm(slot) {
+      const slotW = 1 / 3;
+      const cx = slotW * (slot + 0.5);
+      const dx = 0.068;
+      const ys = [0.24, 0.50, 0.76]; // top to bottom in SVG space
+      return {
+        1: { x: cx - dx, y: ys[0] }, 4: { x: cx + dx, y: ys[0] },
+        2: { x: cx - dx, y: ys[1] }, 5: { x: cx + dx, y: ys[1] },
+        3: { x: cx - dx, y: ys[2] }, 6: { x: cx + dx, y: ys[2] }
+      };
+    }
+
+    // Map normalized (0..1) -> Trackpad SVG inner area
+    const tpMap = (nx, ny) => ({ x: 18 + nx * 212, y: 18 + ny * 138 });
+    // Map normalized (0..1) -> Right Screen SVG area
+    const scrMap = (nx, ny) => ({ x: nx * 360, y: 16 + ny * 156 });
+
+    const tpRefGrid = document.getElementById("tpRefGrid");
+    const tpRipples = document.getElementById("tpRipples");
+    const screenCells = document.getElementById("screenCells");
+    const screenRipples = document.getElementById("screenRipples");
+    const finger1 = document.getElementById("finger1");
+    const finger2 = document.getElementById("finger2");
+    const screenCursor = document.getElementById("screenCursor");
+    const tpRect = document.getElementById("tpRect");
+    const hapticPill = document.getElementById("hapticPill");
+    const gestureCaption = document.getElementById("gestureCaption");
+    const div1 = document.getElementById("div1");
+    const div2 = document.getElementById("div2");
+
+    let currentPage = 0;
+    let showRefDots = true;
+    let paused = false;
+
+    function svgEl(tag, attrs = {}) {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      return el;
+    }
+
+    function renderPage(pageIdx) {
+      currentPage = pageIdx;
+      tpRefGrid.innerHTML = "";
+      screenCells.innerHTML = "";
+      const page = PAGES[pageIdx];
+
+      page.forEach((cell, slot) => {
+        const coords = getCellDotsNorm(slot);
+        for (let d = 1; d <= 6; d++) {
+          const isRaised = cell.dots.includes(d);
+
+          // Left trackpad subtle reference dot
+          const tpPt = tpMap(coords[d].x, coords[d].y);
+          tpRefGrid.appendChild(svgEl("circle", {
+            cx: tpPt.x, cy: tpPt.y, r: isRaised ? 3.2 : 2.1,
+            class: `grid-ref-dot ${isRaised ? "raised" : ""}`,
+            opacity: showRefDots ? 1 : 0
+          }));
+
+          // Right screen Braille dot
+          const scPt = scrMap(coords[d].x, coords[d].y);
+          screenCells.appendChild(svgEl("circle", {
+            cx: scPt.x, cy: scPt.y, r: 9.5,
+            id: `sdot-${slot}-${d}`,
+            class: `braille-dot ${isRaised ? "raised" : "empty"}`
+          }));
+        }
+
+        // Character label below cell
+        const cx = (360 / 3) * (slot + 0.5);
+        const text = svgEl("text", { x: cx, y: 194, class: "cell-letter" });
+        text.textContent = cell.label;
+        screenCells.appendChild(text);
+      });
+    }
+
+    function spawnRipple(container, x, y, color, maxR = 26, duration = 380) {
+      const ring = svgEl("circle", {
+        cx: x, cy: y, r: 10,
+        class: "ripple-ring",
+        stroke: color,
+        opacity: 0.85
+      });
+      container.appendChild(ring);
+      const start = performance.now();
+      function step(now) {
+        const t = Math.min(1, (now - start) / duration);
+        const ease = 1 - Math.pow(1 - t, 3);
+        ring.setAttribute("r", 10 + (maxR - 10) * ease);
+        ring.setAttribute("opacity", (1 - t) * 0.85);
+        if (t < 1) requestAnimationFrame(step);
+        else ring.remove();
+      }
+      requestAnimationFrame(step);
+    }
+
+    // Keyframed finger path (time in seconds, normalized x/y)
+    const c0 = getCellDotsNorm(0);
+    const c1 = getCellDotsNorm(1);
+    const c2 = getCellDotsNorm(2);
+
+    // Total loop = 9.2s
+    const LOOP_DUR = 9.2;
+
+    const SCAN_KEYFRAMES = [
+      // Page 0: H [1,2,5], E [1,5], L [1,2,3]
+      { t: 0.0, x: c0[1].x, y: c0[1].y, op: 0 },
+      { t: 0.4, x: c0[1].x, y: c0[1].y, op: 1 },
+      { t: 0.9, x: c0[2].x, y: c0[2].y, op: 1 },
+      { t: 1.4, x: c0[3].x, y: c0[3].y, op: 1 },
+      { t: 1.9, x: c0[5].x, y: c0[5].y, op: 1 },
+      // Cross divider 1 -> Cell 2 (E)
+      { t: 2.5, x: c1[1].x, y: c1[1].y, op: 1 },
+      { t: 3.1, x: c1[5].x, y: c1[5].y, op: 1 },
+      // Cross divider 2 -> Cell 3 (L)
+      { t: 3.7, x: c2[1].x, y: c2[1].y, op: 1 },
+      { t: 4.2, x: c2[2].x, y: c2[2].y, op: 1 },
+      { t: 4.7, x: c2[3].x, y: c2[3].y, op: 1 },
+      { t: 5.1, x: c2[3].x, y: c2[3].y, op: 0 }
+    ];
+
+    const PAGE2_KEYFRAMES = [
+      // Page 1: L [1,2,3], O [1,3,5]
+      { t: 6.7, x: c0[1].x, y: c0[1].y, op: 0 },
+      { t: 7.0, x: c0[1].x, y: c0[1].y, op: 1 },
+      { t: 7.5, x: c0[3].x, y: c0[3].y, op: 1 },
+      { t: 8.1, x: c1[1].x, y: c1[1].y, op: 1 },
+      { t: 8.6, x: c1[5].x, y: c1[5].y, op: 1 },
+      { t: 9.0, x: c1[5].x, y: c1[5].y, op: 0 }
+    ];
+
+    function samplePath(frames, t) {
+      if (t <= frames[0].t) return frames[0];
+      if (t >= frames[frames.length - 1].t) return frames[frames.length - 1];
+      for (let i = 0; i < frames.length - 1; i++) {
+        const a = frames[i], b = frames[i + 1];
+        if (t >= a.t && t <= b.t) {
+          const raw = (t - a.t) / (b.t - a.t);
+          const u = raw < 0.5 ? 2 * raw * raw : 1 - Math.pow(-2 * raw + 2, 2) / 2;
+          return {
+            x: a.x + (b.x - a.x) * u,
+            y: a.y + (b.y - a.y) * u,
+            op: a.op + (b.op - a.op) * raw
+          };
+        }
+      }
+      return frames[0];
+    }
+
+    let elapsed = 0;
+    let lastTs = performance.now();
+    let lastRippleTime = 0;
+    let lastHitKey = "";
+    let lastZone = 0;
+
+    renderPage(0);
+
+    function setPill(text, cls) {
+      hapticPill.textContent = text;
+      hapticPill.className = `haptic-pill ${cls}`;
+    }
+
+    function clearActiveDots() {
+      document.querySelectorAll(".braille-dot").forEach(el => {
+        el.classList.remove("active-buzz", "active-tick");
+      });
+    }
+
+    function animate(now) {
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      const SPEED = 0.65; // Try 0.6 to 0.7 for a relaxed macOS Settings pace
+      if (!paused) elapsed = (elapsed + dt * SPEED) % LOOP_DUR;
+
+      const t = elapsed;
+
+      // Phase A (0..5.2s): Scan Page 0 ("HEL")
+      // Phase B (5.2..6.6s): Two-finger swipe left -> switch to Page 1 ("LO␣")
+      // Phase C (6.6..9.2s): Scan Page 1 ("LO␣")
+      if (t < 5.2) {
+        if (currentPage !== 0) renderPage(0);
+        gestureCaption.textContent = "1-finger scan · Taptic Braille";
+        finger2.setAttribute("opacity", 0);
+        updateScan(samplePath(SCAN_KEYFRAMES, t), now);
+      } else if (t < 6.6) {
+        // Two-finger swipe gesture
+        clearActiveDots();
+        screenCursor.setAttribute("opacity", 0);
+        tpRect.style.transform = "translate(0px, 0px)";
+        gestureCaption.textContent = "2-finger swipe · Next 3 cells";
+        setPill("PAGE TURN · 4→6", "swipe");
+
+        const p = (t - 5.2) / 1.4; // 0..1
+        const fade = p < 0.18 ? p / 0.18 : p > 0.82 ? (1 - p) / 0.18 : 1;
+        const ease = 1 - Math.pow(1 - Math.min(1, Math.max(0, (p - 0.15) / 0.7)), 3);
+        const cx = 0.70 - ease * 0.42;
+
+        const pt1 = tpMap(cx - 0.06, 0.52);
+        const pt2 = tpMap(cx + 0.06, 0.48);
+
+        finger1.setAttribute("cx", pt1.x);
+        finger1.setAttribute("cy", pt1.y);
+        finger1.setAttribute("opacity", fade);
+
+        finger2.setAttribute("cx", pt2.x);
+        finger2.setAttribute("cy", pt2.y);
+        finger2.setAttribute("opacity", fade);
+
+        if (p > 0.52 && currentPage !== 1) {
+          renderPage(1);
+          spawnRipple(tpRipples, (pt1.x + pt2.x) / 2, (pt1.y + pt2.y) / 2, "#82c0ff", 38, 420);
+        }
+      } else {
+        if (currentPage !== 1) renderPage(1);
+        gestureCaption.textContent = "1-finger scan · Taptic Braille";
+        finger2.setAttribute("opacity", 0);
+        updateScan(samplePath(PAGE2_KEYFRAMES, t), now);
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    function updateScan(pos, now) {
+      const tp = tpMap(pos.x, pos.y);
+      const sc = scrMap(pos.x, pos.y);
+
+      // Divider flash detection
+      const zone = Math.min(2, Math.max(0, Math.floor(pos.x * 3)));
+      if (pos.op > 0.5 && zone !== lastZone) {
+        const div = (zone === 1 && lastZone === 0) || (zone === 0 && lastZone === 1) ? div1 : div2;
+        div.classList.add("flash");
+        setTimeout(() => div.classList.remove("flash"), 160);
+        spawnRipple(tpRipples, tp.x, tp.y, "#ffd60a", 22, 260);
+      }
+      lastZone = zone;
+
+      // Hit-test Braille dots
+      let hit = null;
+      const page = PAGES[currentPage];
+      for (let slot = 0; slot < 3; slot++) {
+        const coords = getCellDotsNorm(slot);
+        for (let d = 1; d <= 6; d++) {
+          const dx = (pos.x - coords[d].x) * 1.5;
+          const dy = pos.y - coords[d].y;
+          if (Math.hypot(dx, dy) < 0.068) {
+            hit = { slot, d, raised: page[slot].dots.includes(d) };
+            break;
+          }
+        }
+        if (hit) break;
+      }
+
+      clearActiveDots();
+
+      let jitterX = 0, jitterY = 0;
+      if (hit && pos.op > 0.5) {
+        const dotEl = document.getElementById(`sdot-${hit.slot}-${hit.d}`);
+        const key = `${currentPage}-${hit.slot}-${hit.d}`;
+
+        if (hit.raised) {
+          dotEl?.classList.add("active-buzz");
+          setPill("BUZZ · PATTERN 6", "buzz");
+          // Subtle tactile micro-vibration on trackpad outline
+          jitterX = Math.sin(now * 0.14) * 1.4;
+          jitterY = Math.cos(now * 0.18) * 0.6;
+
+          if (now - lastRippleTime > 170) {
+            spawnRipple(tpRipples, tp.x, tp.y, "#409cff", 28, 340);
+            spawnRipple(screenRipples, sc.x, sc.y, "#38d9f5", 22, 320);
+            lastRippleTime = now;
+          }
+        } else {
+          dotEl?.classList.add("active-tick");
+          setPill("GUIDE TICK · 3", "tick");
+          if (key !== lastHitKey) {
+            spawnRipple(tpRipples, tp.x, tp.y, "#ffd60a", 20, 260);
+          }
+        }
+        lastHitKey = key;
+      } else {
+        lastHitKey = "";
+        setPill("SCANNING", "");
+      }
+
+      tpRect.style.transform = `translate(${jitterX}px, ${jitterY}px)`;
+      finger1.setAttribute("cx", tp.x + jitterX * 0.6);
+      finger1.setAttribute("cy", tp.y + jitterY * 0.6);
+      finger1.setAttribute("opacity", pos.op);
+
+      screenCursor.setAttribute("cx", sc.x);
+      screenCursor.setAttribute("cy", sc.y);
+      screenCursor.setAttribute("opacity", pos.op);
+    }
+
+    // Controls
+    document.getElementById("btnPause").onclick = (e) => {
+      paused = !paused;
+      e.target.textContent = paused ? "Play" : "Pause";
+    };
+
+    document.getElementById("btnGrid").onclick = () => {
+      showRefDots = !showRefDots;
+      renderPage(currentPage);
+    };
+
+    const toggleControls = () => document.getElementById("controls").classList.toggle("hidden");
+    document.getElementById("btnHide").onclick = toggleControls;
+    window.addEventListener("keydown", (e) => {
+      if (e.key.toLowerCase() === "c") toggleControls();
+      if (e.key === " ") {
+        paused = !paused;
+        document.getElementById("btnPause").textContent = paused ? "Play" : "Pause";
+      }
+    });
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
