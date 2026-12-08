@@ -17,7 +17,6 @@ Instead of raising physical pins like a refreshable Braille display, **BraillePa
 ![Taptic Braille gesture and BraillePad 3-cell strip demo](assets/demo.gif)
 
 * [Watch full-resolution screen recording (`assets/demo.mov`)](assets/demo.mov)
-* [Open interactive HTML/SVG gesture preview (`braillepad_demo.html`)](braillepad_demo.html)
 
 ---
 
@@ -87,7 +86,6 @@ When the window opens, the system cursor locks and hides automatically so your f
 ```text
 taptic-braille/
 ├── braille_pad.swift       # Native macOS AppKit + MultitouchSupport Braille reader
-├── braillepad_demo.html    # Standalone HTML/SVG/JS gesture & 3-cell strip preview
 ├── assets/
 │   ├── demo.gif            # Inline README demo animation
 │   └── demo.mov            # Full-resolution 60fps screen recording
