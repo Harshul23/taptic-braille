@@ -39,15 +39,17 @@ Because the prebuilt downloads are not signed with a paid Apple Developer ID, ma
 
 * **Terminal way (fastest for VoiceOver users):**
 
-  For the standalone `braille_pad` binary:
+  For the standalone `braille_pad` binary (assuming you unzipped it in `Downloads`; replace with the folder where you unzipped it if different):
   ```bash
+  cd ~/Downloads
   chmod +x braille_pad
   xattr -d com.apple.quarantine braille_pad
   ./braille_pad
   ```
 
-  Or for `BraillePad.app` (in the folder where you unzipped it, or `/Applications/BraillePad.app`):
+  Or for `BraillePad.app` (in `Downloads`, or replace with `/Applications` if you moved it there):
   ```bash
+  cd ~/Downloads
   xattr -dr com.apple.quarantine BraillePad.app
   open BraillePad.app
   ```
@@ -137,7 +139,7 @@ Because a MacBook trackpad has a single Taptic Engine, you read with **one finge
 
 You don't need to be a Swift expert—feedback from people who read or teach Braille is just as valuable as pull requests. See [CONTRIBUTING.md](CONTRIBUTING.md) to get started. Ideas on the roadmap:
 
-* Background touch capture via `MultitouchSupport` callbacks (eliminating the need for cursor locking)
+* Background touch capture via `MultitouchSupport` callbacks (allowing scanning without a focused window)
 * Screen-to-Braille using macOS Accessibility (`AXUIElement`) to stream selected or focused text from any app
 * Grade 2 (contracted) Braille support (for example, via `liblouis`)
 * Printable or cuttable tactile stencil templates (thin vinyl or paper overlays with 2x3 guides to prevent finger drift)
