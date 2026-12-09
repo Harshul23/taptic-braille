@@ -3,8 +3,11 @@
 [![Platform: macOS](https://img.shields.io/badge/platform-macOS-000000?logo=apple)](https://www.apple.com/macos/)
 [![Language: Swift](https://img.shields.io/badge/language-Swift-F05138?logo=swift&logoColor=white)](https://swift.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Latest Release](https://img.shields.io/github/v/release/Harshul23/taptic-braille?label=download)](https://github.com/Harshul23/taptic-braille/releases/latest)
 
 An experimental macOS app that turns a MacBook Force Touch trackpad into a tactile Braille reader using Apple's Taptic Engine.
+
+**[Download the latest Universal Mac build (Apple Silicon and Intel, macOS 13+)](https://github.com/Harshul23/taptic-braille/releases/latest)** — no Xcode or Command Line Tools required.
 
 Instead of raising physical pins like a refreshable Braille display, **BraillePad** maps 1 or 3 Braille cells across the trackpad glass and fires distinct haptic waveforms as your fingertip scans across dots and cell boundaries. It also posts VoiceOver accessibility announcements and prints status updates to Terminal when changing pages, pasting text, or toggling modes.
 
@@ -25,13 +28,33 @@ Instead of raising physical pins like a refreshable Braille display, **BraillePa
 
 ## Quick Start
 
-### Option 1: Download the Prebuilt Mac App (No Developer Tools Needed)
+### Option 1: Download the Prebuilt Universal Release (No Developer Tools Needed)
 
-1. Download `BraillePad-macOS.zip` from the [Latest Release](https://github.com/Harshul23/taptic-braille/releases/latest) and unzip it.
-2. Move `BraillePad.app` to your **Applications** folder and open it.
-3. Because the app is ad-hoc signed without a paid Apple Developer ID, macOS Gatekeeper may block it on first launch. To open it, choose **Open** from the shortcut menu (`Control + Click` or `VoiceOver + Shift + M`), or open **System Settings → Privacy & Security → Open Anyway**, or run `xattr -cr /Applications/BraillePad.app` in Terminal.
+Both release archives are Universal Binaries (`arm64` + `x86_64`) targeting macOS 13 and later, with SHA-256 checksums published in the [Latest Release](https://github.com/Harshul23/taptic-braille/releases/latest):
 
-### Option 2: Build and Run from Terminal
+* **`BraillePad-macOS.zip`** — Ready-to-open `BraillePad.app` bundle (drag to **Applications**).
+* **`braille_pad-macOS.zip`** — Standalone `braille_pad` command-line binary.
+
+Because the prebuilt downloads are not signed with a paid Apple Developer ID, macOS Gatekeeper tags browser downloads with `com.apple.quarantine` (and on macOS Sequoia and later, the old right-click Open shortcut no longer bypasses it). Unlock the downloaded build using either method:
+
+* **Terminal way (fastest for VoiceOver users):**
+
+  For the standalone `braille_pad` binary:
+  ```bash
+  chmod +x braille_pad
+  xattr -d com.apple.quarantine braille_pad
+  ./braille_pad
+  ```
+
+  Or for `BraillePad.app` (after moving it to Applications):
+  ```bash
+  xattr -dr com.apple.quarantine /Applications/BraillePad.app
+  open /Applications/BraillePad.app
+  ```
+
+* **GUI way:** Open the app or binary once to trigger the Gatekeeper prompt, click **Done**, then open **System Settings → Privacy & Security**, scroll to the bottom, and click **Open Anyway**.
+
+### Option 2: Build and Run from Source
 
 Copy and paste this single block into Terminal:
 
@@ -102,7 +125,7 @@ Because a MacBook trackpad has a single Taptic Engine, you read with **one finge
 
 * `braille_pad.swift` — Native macOS AppKit and `MultitouchSupport` Braille reader source
 * `Info.plist` — macOS bundle metadata for packaging `BraillePad.app`
-* `Makefile` — Build targets for the CLI binary (`make`), universal `.app` bundle (`make app`), and release archive (`make zip`)
+* `Makefile` — Build targets for the CLI binary (`make`), universal binary (`make universal`), `.app` bundle (`make app`), and release archives with SHA-256 checksums (`make zip`)
 * `assets/demo.gif` — Inline animated preview of the 3-cell tactile scan
 * `assets/demo.mov` — Full-resolution 60fps screen recording
 * `CONTRIBUTING.md` — Guidelines for contributors and Braille testers
