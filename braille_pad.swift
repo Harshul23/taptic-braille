@@ -157,9 +157,45 @@ class BrailleReaderView: NSView {
     required init?(coder: NSCoder) { fatalError() }
     override var acceptsFirstResponder: Bool { true }
 
+    override func accessibilityRole() -> NSAccessibility.Role? { .group }
+    override func accessibilityLabel() -> String? {
+        "BraillePad tactile reader canvas, \(cellsPerPage)-cell mode"
+    }
+
+    // MARK: - VoiceOver & Terminal Announcements
+
+    private func currentSliceSpeech() -> String {
+        let endIdx = min(pageStart + cellsPerPage, cells.count)
+        return cells[pageStart..<endIdx].map { cell -> String in
+            switch cell.label {
+            case "␣": return "space"
+            case "#": return "number sign"
+            default: return cell.label.uppercased()
+            }
+        }.joined(separator: " ")
+    }
+
+    private func announce(_ message: String) {
+        print("[BraillePad] \(message)")
+        fflush(stdout)
+        NSAccessibility.post(
+            element: NSApp as Any,
+            notification: .announcementRequested,
+            userInfo: [
+                .announcement: message,
+                .priority: NSAccessibilityPriorityLevel.high.rawValue
+            ]
+        )
+    }
+
+    func announceLaunch() {
+        let endIdx = min(pageStart + cellsPerPage, cells.count)
+        announce("BraillePad ready. \(cellsPerPage)-cell mode. Showing \(currentSliceSpeech()), cells \(pageStart + 1) to \(endIdx) of \(cells.count). Press Escape to unlock cursor, Command Q to quit.")
+    }
+
     // MARK: - Cursor Lock
 
-    func setCursorLock(_ lock: Bool) {
+    func setCursorLock(_ lock: Bool, announceChange: Bool = false) {
         guard lock != cursorLocked else { return }
         cursorLocked = lock
         if lock {
@@ -169,12 +205,25 @@ class BrailleReaderView: NSView {
             }
             CGAssociateMouseAndMouseCursorPosition(0)
             NSCursor.hide()
+            if announceChange {
+                announce("Cursor locked")
+            }
         } else {
             CGAssociateMouseAndMouseCursorPosition(1)
             NSCursor.unhide()
             stopBuzz()
+            if announceChange {
+                announce("Cursor unlocked")
+            }
         }
         needsDisplay = true
+    }
+
+    func unlockCursorForExit() {
+        stopBuzz()
+        cursorLocked = false
+        CGAssociateMouseAndMouseCursorPosition(1)
+        NSCursor.unhide()
     }
 
     // MARK: - Haptic Patterns
@@ -211,31 +260,42 @@ class BrailleReaderView: NSView {
     // MARK: - Navigation & Clipboard
 
     private func nextChunk() {
+        currentTarget = nil
         if pageStart + cellsPerPage < cells.count {
             pageStart += cellsPerPage
             firePageTurn(success: true)
+            let endIdx = min(pageStart + cellsPerPage, cells.count)
+            announce("\(currentSliceSpeech()), cells \(pageStart + 1) to \(endIdx) of \(cells.count)")
         } else {
             firePageTurn(success: false)
+            announce("End of text")
         }
-        currentTarget = nil
         needsDisplay = true
     }
 
     private func prevChunk() {
+        currentTarget = nil
         if pageStart > 0 {
             pageStart = max(0, pageStart - cellsPerPage)
             firePageTurn(success: true)
+            let endIdx = min(pageStart + cellsPerPage, cells.count)
+            announce("\(currentSliceSpeech()), cells \(pageStart + 1) to \(endIdx) of \(cells.count)")
         } else {
             firePageTurn(success: false)
+            announce("Start of text")
         }
-        currentTarget = nil
         needsDisplay = true
+    }
+
+    @objc func paste(_ sender: Any?) {
+        loadClipboard()
     }
 
     private func loadClipboard() {
         guard let str = NSPasteboard.general.string(forType: .string)?
             .trimmingCharacters(in: .whitespacesAndNewlines), !str.isEmpty else {
             firePageTurn(success: false)
+            announce("Clipboard is empty")
             return
         }
         sourceText = str
@@ -243,6 +303,8 @@ class BrailleReaderView: NSView {
         pageStart = 0
         currentTarget = nil
         firePageTurn(success: true)
+        let endIdx = min(pageStart + cellsPerPage, cells.count)
+        announce("Loaded \(cells.count) cells. Showing \(currentSliceSpeech()), 1 to \(endIdx)")
         needsDisplay = true
     }
 
@@ -275,7 +337,7 @@ class BrailleReaderView: NSView {
     // MARK: - Touch & Mouse Events
 
     override func mouseDown(with event: NSEvent) {
-        if !cursorLocked { setCursorLock(true) }
+        if !cursorLocked { setCursorLock(true, announceChange: true) }
     }
 
     override func touchesBegan(with event: NSEvent) { handleTouches(event) }
@@ -377,7 +439,7 @@ class BrailleReaderView: NSView {
     override func keyDown(with event: NSEvent) {
         switch event.keyCode {
         case 53: // Esc
-            setCursorLock(false)
+            setCursorLock(false, announceChange: true)
             return
         case 123: // Left Arrow
             prevChunk()
@@ -399,24 +461,31 @@ class BrailleReaderView: NSView {
             pageStart = min(pageStart, max(0, cells.count - 1))
             currentTarget = nil
             currentCellZone = nil
+            announce("\(cellsPerPage)-cell mode. Showing \(currentSliceSpeech())")
             needsDisplay = true
         case "b": // Toggle Blind Mode
             blindMode.toggle()
+            announce("Blind mode \(blindMode ? "on" : "off")")
             needsDisplay = true
         case "1": // Toggle empty-dot guide ticks
             guideTicksEnabled.toggle()
+            announce("Guide ticks \(guideTicksEnabled ? "on" : "off")")
             needsDisplay = true
         case "[": // Faster / tighter buzz texture
             buzzInterval = max(0.018, buzzInterval - 0.005)
             taptic.click(pattern: 6)
+            announce("Buzz interval \(Int(round(buzzInterval * 1000))) milliseconds")
             needsDisplay = true
         case "]": // Slower / distinct-tap buzz
             buzzInterval = min(0.080, buzzInterval + 0.005)
             taptic.click(pattern: 6)
+            announce("Buzz interval \(Int(round(buzzInterval * 1000))) milliseconds")
             needsDisplay = true
         case "r": // Reset to start of text
             pageStart = 0
+            currentTarget = nil
             firePageTurn(success: true)
+            announce("Reset to start. \(currentSliceSpeech())")
             needsDisplay = true
         default:
             break
@@ -514,17 +583,79 @@ class BrailleReaderView: NSView {
     }
 }
 
+func buildMainMenu() -> NSMenu {
+    let mainMenu = NSMenu()
+
+    let appMenuItem = NSMenuItem()
+    mainMenu.addItem(appMenuItem)
+    let appMenu = NSMenu()
+    appMenuItem.submenu = appMenu
+    appMenu.addItem(withTitle: "Hide BraillePad", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+    appMenu.addItem(NSMenuItem.separator())
+    appMenu.addItem(withTitle: "Quit BraillePad", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+
+    let editMenuItem = NSMenuItem()
+    mainMenu.addItem(editMenuItem)
+    let editMenu = NSMenu(title: "Edit")
+    editMenuItem.submenu = editMenu
+    editMenu.addItem(withTitle: "Paste", action: #selector(BrailleReaderView.paste(_:)), keyEquivalent: "v")
+
+    let windowMenuItem = NSMenuItem()
+    mainMenu.addItem(windowMenuItem)
+    let windowMenu = NSMenu(title: "Window")
+    windowMenuItem.submenu = windowMenu
+    windowMenu.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+
+    return mainMenu
+}
+
 class AppDelegate: NSObject, NSApplicationDelegate {
+    let window: NSWindow
     let view: BrailleReaderView
-    init(view: BrailleReaderView) { self.view = view }
+    private var signalSources: [DispatchSourceSignal] = []
+
+    init(window: NSWindow, view: BrailleReaderView) {
+        self.window = window
+        self.view = view
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(view)
+        installSignalHandlers()
+        view.announceLaunch()
+    }
 
     func applicationDidBecomeActive(_ notification: Notification) { view.setCursorLock(true) }
     func applicationWillResignActive(_ notification: Notification) { view.setCursorLock(false) }
-    func applicationWillTerminate(_ notification: Notification) { view.setCursorLock(false) }
+    func applicationWillTerminate(_ notification: Notification) { view.unlockCursorForExit() }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    private func installSignalHandlers() {
+        for sig in [SIGINT, SIGTERM] {
+            signal(sig, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: sig, queue: .main)
+            source.setEventHandler { [weak self] in
+                self?.view.unlockCursorForExit()
+                print("\n[BraillePad] Exiting cleanly, cursor unlocked.")
+                fflush(stdout)
+                NSApp.terminate(nil)
+            }
+            source.resume()
+            signalSources.append(source)
+        }
+    }
+}
+
+atexit {
+    CGAssociateMouseAndMouseCursorPosition(1)
 }
 
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
+app.mainMenu = buildMainMenu()
 
 let window = NSWindow(
     contentRect: NSRect(x: 0, y: 0, width: 740, height: 440),
@@ -536,7 +667,7 @@ window.title = "BraillePad Reader"
 window.center()
 
 let view = BrailleReaderView(frame: window.contentView!.bounds)
-let delegate = AppDelegate(view: view)
+let delegate = AppDelegate(window: window, view: view)
 app.delegate = delegate
 
 window.contentView = view

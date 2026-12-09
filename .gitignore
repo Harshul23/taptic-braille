@@ -1,5 +1,8 @@
-# Compiled binaries & debug symbols
+# Compiled binaries, app bundles & debug symbols
 braille_pad
+build/
+*.app/
+*.zip
 *.dSYM/
 *.o
 

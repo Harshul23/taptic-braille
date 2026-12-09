@@ -4,19 +4,60 @@
 [![Language: Swift](https://img.shields.io/badge/language-Swift-F05138?logo=swift&logoColor=white)](https://swift.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-An experimental macOS prototype that turns a MacBook's Force Touch trackpad into a tactile Braille reader using Apple's Taptic Engine.
+An experimental macOS app that turns a MacBook Force Touch trackpad into a tactile Braille reader using Apple's Taptic Engine.
 
-Instead of raising physical pins like a refreshable Braille display, **BraillePad** maps 1 or 3 Braille cells across the trackpad glass and fires distinct haptic waveforms as your fingertip scans across dots and cell boundaries.
+Instead of raising physical pins like a refreshable Braille display, **BraillePad** maps 1 or 3 Braille cells across the trackpad glass and fires distinct haptic waveforms as your fingertip scans across dots and cell boundaries. It also posts VoiceOver accessibility announcements and prints status updates to Terminal when changing pages, pasting text, or toggling modes.
 
 > **Reality check:** This is an early open-source experiment, not a replacement for VoiceOver or dedicated mechanical Braille displays. VoiceOver is much faster for everyday reading. The goal is to explore whether built-in laptop haptics can be useful for **Braille learners**, **deafblind experimentation**, or **silent quick checks** (like 2FA codes or short messages) with zero extra hardware.
 
 ---
 
+## VoiceOver Users and Trackpad Setup
+
+> **VoiceOver users:** Turn off VoiceOver trackpad gestures before scanning by holding your VoiceOver modifier (`Control + Option` or `Caps Lock`) and rotating two fingers counterclockwise (rotate clockwise to turn them back on). You can also toggle VoiceOver with `Command + F5` or by holding `Command` and pressing Touch ID three times.
+
+### Requirements
+
+* A MacBook with a Force Touch trackpad (Apple Silicon or Intel) running macOS 13 or later
+* **Required Trackpad Setting:** Enable **System Settings → Trackpad → Point & Click → Force Click and haptic feedback** (otherwise the Taptic Engine will stay silent)
+
+---
+
+## Quick Start
+
+### Option 1: Download the Prebuilt Mac App (No Developer Tools Needed)
+
+1. Download `BraillePad-macOS.zip` from the [Latest Release](https://github.com/Harshul23/taptic-braille/releases/latest) and unzip it.
+2. Move `BraillePad.app` to your **Applications** folder and open it.
+3. Because the app is ad-hoc signed without a paid Apple Developer ID, macOS Gatekeeper may block it on first launch. To open it, choose **Open** from the shortcut menu (`Control + Click` or `VoiceOver + Shift + M`), or open **System Settings → Privacy & Security → Open Anyway**, or run `xattr -cr /Applications/BraillePad.app` in Terminal.
+
+### Option 2: Build and Run from Terminal
+
+Copy and paste this single block into Terminal:
+
+```bash
+git clone https://github.com/Harshul23/taptic-braille.git
+cd taptic-braille
+swiftc braille_pad.swift -o braille_pad && ./braille_pad
+```
+
+> **Note on Command Line Tools:** If you have never compiled code on your Mac, running `swiftc` for the first time will open an Apple system dialog asking to install Command Line Tools (you can also install them beforehand by running `xcode-select --install`).
+
+To build a universal `.app` bundle locally instead, run:
+
+```bash
+make app
+```
+
+When BraillePad launches, it automatically focuses its window and locks and hides the system cursor so your finger can scan the full trackpad without drifting out of the window. Press **`Esc`** anytime to unlock the cursor, click inside the window to re-lock, or press **`Command + Q`** to quit and restore the cursor.
+
+---
+
 ## Demo
 
-![Taptic Braille gesture and BraillePad 3-cell strip demo](assets/demo.gif)
+![Side-by-side macOS demo showing a fingertip scanning across a white trackpad outline on the left while a synchronized BraillePad three-cell window on the right highlights the raised cyan Braille dots for the letters H, E, and L, triggers yellow tactile buzz indicators, and switches to the next page with a two-finger swipe.](assets/demo.gif)
 
-* [Watch full-resolution screen recording (`assets/demo.mov`)](assets/demo.mov)
+* [Watch full-resolution screen recording (MOV)](assets/demo.mov)
 
 ---
 
@@ -25,51 +66,26 @@ Instead of raising physical pins like a refreshable Braille display, **BraillePa
 Because a MacBook trackpad has a single Taptic Engine, you read with **one finger** by scanning across the glass (resting your thumb on the aluminum bezel helps keep spatial orientation):
 
 * **Raised dot:** Continuous firm buzz (Taptic pattern `6`, repeating every `32ms` by default; adjustable from `18ms` to `80ms`)
-* **Empty dot slot (Guide ON):** Faint single tick (pattern `3`) so you can locate rows/columns with your eyes closed
+* **Empty dot slot (Guide ON):** Faint single tick (pattern `3`) so you can locate rows and columns with your eyes closed
 * **Cell divider (3-cell mode):** Medium click (pattern `4`) when crossing between adjacent cells
-* **Page turn:** Crisp double-click (`4` → `6`), or a soft double-bump (`3` → `3`) at the start/end of text or on an empty clipboard
+* **Page turn:** Crisp double-click (`4` then `6`), or a soft double-bump (`3` then `3`) at the start or end of text or when the clipboard is empty
 
 ---
 
-## Quick Start
-
-### Requirements
-* A MacBook with a Force Touch trackpad (Apple Silicon or Intel)
-* macOS Command Line Tools (`xcode-select --install`)
-* **Important:** Enable **System Settings → Trackpad → Point & Click → Force Click and haptic feedback** (otherwise the Taptic Engine will stay silent)
-
-### Build & Run
-Single-file Swift, zero external dependencies, no Xcode project required:
-
-```bash
-git clone https://github.com/Harshul23/taptic-braille.git
-cd taptic-braille
-swiftc braille_pad.swift -o braille_pad && ./braille_pad
-```
-
-Or using `make`:
-
-```bash
-make run
-```
-
-When the window opens, the system cursor locks and hides automatically so your finger can scan the full trackpad without drifting out of the window. Press **`Esc`** anytime to free your cursor, and click back inside the window to re-lock.
-
----
-
-## Controls
+## Keyboard Shortcuts and Trackpad Controls
 
 | Input | Action |
 |---|---|
 | **1-finger slide** | Scan Braille dots across the trackpad |
-| **2-finger swipe Left / Right** (or `←` / `→`) | Next / previous characters |
-| **`V`** (or `Cmd + V`) | Load text from your clipboard (supports `a–z`, `.`, `,`, `?`, `!`, `-`, spaces, and numbers with `#` prefix) |
+| **2-finger swipe Left or Right** (or `Left Arrow` / `Right Arrow`) | Move to next or previous characters |
+| **`V`** (or `Command + V`) | Load text from clipboard (supports `a–z`, `.`, `,`, `?`, `!`, `-`, spaces, and numbers with `#` prefix) |
 | **`M`** | Toggle between **3-cell** and **1-cell** layout |
 | **`B`** | Toggle **Blind Mode** (hides visual dots and text) |
 | **`1`** | Toggle **Guide Ticks** on empty dot slots |
-| **`[` / `]`** | Tighten or loosen the raised-dot buzz interval (`18ms`–`80ms`) |
+| **`[` or `]`** | Tighten or loosen the raised-dot buzz interval (`18ms` to `80ms`) |
 | **`R`** | Jump back to the start of the text |
-| **`Esc`** | Unlock and show the system cursor |
+| **`Esc`** | Unlock and show the system mouse cursor |
+| **`Command + Q`** (or `Control + C` in Terminal) | Quit BraillePad and unlock the system mouse cursor |
 
 ---
 
@@ -77,35 +93,32 @@ When the window opens, the system cursor locks and hides automatically so your f
 
 * Reads raw `0.0–1.0` physical touch coordinates via AppKit's `NSTouch.normalizedPosition` (`.indirect` touch type).
 * Dynamically loads Apple's private `MultitouchSupport.framework` (`MTDeviceCreateList`, `MTDeviceGetDeviceID`, `MTActuatorCreateFromDeviceID`, `MTActuatorOpen`, `MTActuatorActuate`, `MTActuatorClose`) at runtime to trigger low-latency Taptic Engine clicks directly, bypassing `NSHapticFeedbackManager` throttling.
-* Uses `CGAssociateMouseAndMouseCursorPosition(0)` and `NSCursor.hide()` to freeze the system cursor while scanning.
+* Uses `CGAssociateMouseAndMouseCursorPosition(0)` and `NSCursor.hide()` to freeze the cursor while scanning, and restores it via `Esc`, `Command + Q`, window close, app resign-active, `SIGINT`/`SIGTERM`, and `atexit`.
+* Announces page turns, clipboard loads, and mode switches via `NSAccessibility.post` (`.announcementRequested`) and `stdout`.
 
 ---
 
-## Project Structure
+## Project Files
 
-```text
-taptic-braille/
-├── braille_pad.swift       # Native macOS AppKit + MultitouchSupport Braille reader
-├── assets/
-│   ├── demo.gif            # Inline README demo animation
-│   └── demo.mov            # Full-resolution 60fps screen recording
-├── Makefile                # Convenience build/run/clean targets
-├── CONTRIBUTING.md         # Guidelines for contributors and Braille testers
-├── LICENSE                 # MIT License
-└── README.md
-```
+* `braille_pad.swift` — Native macOS AppKit and `MultitouchSupport` Braille reader source
+* `Info.plist` — macOS bundle metadata for packaging `BraillePad.app`
+* `Makefile` — Build targets for the CLI binary (`make`), universal `.app` bundle (`make app`), and release archive (`make zip`)
+* `assets/demo.gif` — Inline animated preview of the 3-cell tactile scan
+* `assets/demo.mov` — Full-resolution 60fps screen recording
+* `CONTRIBUTING.md` — Guidelines for contributors and Braille testers
+* `LICENSE` — MIT License
 
 ---
 
-## Roadmap & Contributing
+## Roadmap and Contributing
 
-You don't need to be a Swift expert—feedback from people who read or teach Braille is just as valuable as PRs. See [CONTRIBUTING.md](CONTRIBUTING.md) to get started. Ideas on the roadmap:
+You don't need to be a Swift expert—feedback from people who read or teach Braille is just as valuable as pull requests. See [CONTRIBUTING.md](CONTRIBUTING.md) to get started. Ideas on the roadmap:
 
-* [ ] **Background touch capture** via `MultitouchSupport` callbacks (eliminating the need for cursor locking)
-* [ ] **Screen-to-Braille** using macOS Accessibility (`AXUIElement`) to stream selected/focused text from any app
-* [ ] **Grade 2 (contracted) Braille** support (e.g., via `liblouis`)
-* [ ] **Printable/cuttable tactile stencil** templates (thin vinyl/paper overlays with 2×3 guides to prevent finger drift)
-* [ ] **Proper `.app` bundle** and menu bar toggle
+* Background touch capture via `MultitouchSupport` callbacks (eliminating the need for cursor locking)
+* Screen-to-Braille using macOS Accessibility (`AXUIElement`) to stream selected or focused text from any app
+* Grade 2 (contracted) Braille support (for example, via `liblouis`)
+* Printable or cuttable tactile stencil templates (thin vinyl or paper overlays with 2x3 guides to prevent finger drift)
+* Menu bar toggle and notarized release builds
 
 ---
 
