@@ -17,7 +17,7 @@ Instead of raising physical pins like a refreshable Braille display, **BraillePa
 
 ## VoiceOver Users and Trackpad Setup
 
-> **VoiceOver users:** Turn off VoiceOver trackpad gestures before scanning by holding your VoiceOver modifier (`Control + Option` or `Caps Lock`) and rotating two fingers counterclockwise (rotate clockwise to turn them back on). You can also toggle VoiceOver with `Command + F5` or by holding `Command` and pressing Touch ID three times.
+> **VoiceOver users:** Turn off VoiceOver trackpad gestures (**Trackpad Commander**) before scanning by holding your VoiceOver modifier (`Control + Option` or `Caps Lock`) and rotating two fingers counterclockwise (rotate clockwise to turn them back on). You can also toggle VoiceOver with `Command + F5` or by holding `Command` and pressing Touch ID three times.
 
 ### Requirements
 
@@ -46,10 +46,10 @@ Because the prebuilt downloads are not signed with a paid Apple Developer ID, ma
   ./braille_pad
   ```
 
-  Or for `BraillePad.app` (after moving it to Applications):
+  Or for `BraillePad.app` (in the folder where you unzipped it, or `/Applications/BraillePad.app`):
   ```bash
-  xattr -dr com.apple.quarantine /Applications/BraillePad.app
-  open /Applications/BraillePad.app
+  xattr -dr com.apple.quarantine BraillePad.app
+  open BraillePad.app
   ```
 
 * **GUI way:** Open the app or binary once to trigger the Gatekeeper prompt, click **Done**, then open **System Settings → Privacy & Security**, scroll to the bottom, and click **Open Anyway**.
